@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 import {
   createProgressBar,
   formatQuotaDescription,
+  formatQuotaReportSummary,
   formatResetCountdown,
   formatAccountQuotaReport,
   parseQuotaLine,
@@ -292,5 +293,38 @@ describe("interactive quota line parsing", () => {
     })
     expect(parseQuotaLine("  Error: boom")).toEqual({ kind: "text", indent: 2, text: "Error: boom" })
     expect(parseQuotaLine("")).toEqual({ kind: "blank" })
+  })
+})
+
+describe("formatQuotaReportSummary", () => {
+  it("extracts the lowest remaining percentage per model group", () => {
+    const weeklyReset = new Date(NOW + 104 * 3600_000).toISOString()
+    const fiveHourReset = new Date(NOW + 4 * 3600_000).toISOString()
+    const report = formatAccountQuotaReport({
+      index: 0,
+      email: "user@example.com",
+      status: "ok",
+      quotaSummary: [
+        {
+          displayName: "Gemini Models",
+          weekly: { remainingFraction: 0.3286, resetTime: weeklyReset },
+          fiveHour: { remainingFraction: 0.9374, resetTime: fiveHourReset },
+        },
+        {
+          displayName: "Claude and GPT models",
+          weekly: { remainingFraction: 1 },
+          fiveHour: { remainingFraction: 0.85 },
+        },
+      ],
+    }, { ansi: false, now: NOW })
+
+    expect(formatQuotaReportSummary(report)).toBe("Gemini 33% · Claude 85%")
+  })
+
+  it("returns the error, disabled, or no-quota line when no bars exist", () => {
+    expect(formatQuotaReportSummary("user@example.com\n  Error: Token refresh failed")).toBe("Error: Token refresh failed")
+    expect(formatQuotaReportSummary("user@example.com [disabled]\n  Skipped (disabled)")).toBe("Skipped (disabled)")
+    expect(formatQuotaReportSummary("user@example.com\n  No quota information available")).toBe("No quota information available")
+    expect(formatQuotaReportSummary("")).toBe("no quota data")
   })
 })

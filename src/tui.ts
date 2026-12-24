@@ -3,7 +3,7 @@ import type { LocationRef, OpenCodeClient } from "@opencode/client"
 import type { JSX } from "solid-js"
 import { AntigravityAccountsRpc, type AccountSummary } from "./plugin/account-rpc.ts"
 import { getOpenAIAccounts } from "./plugin/openai-accounts.ts"
-import { formatQuotaDescription } from "./plugin/ui/quota.ts"
+import { formatQuotaDescription, formatQuotaReportSummary } from "./plugin/ui/quota.ts"
 import { showQuotaDialog, type QuotaDialogKeymapLayer, type QuotaDialogTheme } from "./quota-dialog.tsx"
 
 // This plugin uses host dialogs and renders no JSX outside quota-dialog.tsx.
@@ -69,7 +69,7 @@ export const AntigravityTuiPlugin = {
           options: reports.map(account => ({
             title: account.email,
             value: account.id,
-            description: account.report.split("\n").map(l => l.trim()).filter(l => l.length > 0).slice(0, 2).join("; "),
+            description: formatQuotaReportSummary(account.report),
           })),
         })
         const report = reports.find(account => account.id === selected)
@@ -165,8 +165,7 @@ export const AntigravityTuiPlugin = {
         while (true) {
           const agOptions = agAccounts.map(account => {
             const report = reports.find(r => r.id === account.id)?.report
-            const lines = (report ?? "").split("\n").filter(l => l.trim().length > 0)
-            const summary = lines.slice(1, 3).join("; ") || formatQuotaDescription(account.quota)
+            const summary = report ? formatQuotaReportSummary(report) : formatQuotaDescription(account.quota)
             return {
               title: `${account.email}${account.current ? " [ACTIVA]" : ""}${account.enabled ? "" : " [DESHABILITADA]"}`,
               value: `ag:${account.id}`,

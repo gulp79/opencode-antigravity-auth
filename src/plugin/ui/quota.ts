@@ -20,6 +20,60 @@ export function formatQuotaDescription(quota: AccountSummary["quota"], now = Dat
   return `${description} · resets in ${duration}`
 }
 
+function shortQuotaGroupLabel(title: string): string {
+  const upper = title.toUpperCase()
+  if (upper === "GEMINI MODELS") return "Gemini"
+  if (upper === "CLAUDE AND GPT MODELS") return "Claude"
+  if (upper === "GEMINI CLI MODELS") return "CLI"
+  if (upper.startsWith("GEMINI ") && upper.includes("ARGON")) return "Argon"
+  return title
+    .toLowerCase()
+    .replace(/\bmodels\b/g, "")
+    .trim()
+    .replace(/\b[a-z]/g, ch => ch.toUpperCase())
+}
+
+/**
+ * Extracts a compact remaining-quota summary from a formatted account report
+ * for use in narrow TUI account list rows (e.g. "Gemini 33% · Claude 100%").
+ */
+export function formatQuotaReportSummary(report: string): string {
+  const lines = report.split("\n")
+  const groups: Array<{ label: string; minFraction: number }> = []
+  let currentLabel: string | undefined
+  let currentGroup: { label: string; minFraction: number } | undefined
+
+  for (const line of lines) {
+    const parsed = parseQuotaLine(line)
+    if (parsed.kind === "title") {
+      currentLabel = shortQuotaGroupLabel(parsed.text)
+      currentGroup = undefined
+      continue
+    }
+    if (parsed.kind === "bar" && parsed.percent !== "???%") {
+      const value = Number.parseFloat(parsed.percent)
+      if (!Number.isFinite(value)) continue
+      const fraction = Math.max(0, Math.min(1, value / 100))
+      const label = currentLabel ?? "Quota"
+      if (currentGroup && currentGroup.label === label) {
+        currentGroup.minFraction = Math.min(currentGroup.minFraction, fraction)
+      } else {
+        currentGroup = { label, minFraction: fraction }
+        groups.push(currentGroup)
+      }
+    }
+  }
+
+  if (groups.length > 0) {
+    return groups.map(group => `${group.label} ${Math.round(group.minFraction * 100)}%`).join(" · ")
+  }
+
+  const fallback = lines
+    .map(parseQuotaLine)
+    .find((parsed): parsed is { kind: "text"; indent: number; text: string } => parsed.kind === "text" && parsed.indent > 0)
+  return fallback?.text ?? "no quota data"
+}
+
 export interface ProgressBarOptions {
   width?: number
   ansi?: boolean
